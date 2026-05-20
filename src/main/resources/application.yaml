@@ -1,16 +1,24 @@
+kind: Application
 spring:
   application:
     name: context-translator-ai
-
   ai:
-    model:
-      chat: openai
-
     openai:
-      api-key: ${GROQ_API_KEY}
-      base-url: https://api.groq.com/openai
+      api-key: {OPENAI_API_KEY}
+      base-url: https://api.groq.com/openai/v1
       chat:
-        options:
-          model: llama-3.1-8b-instant
-          temperature: 0.2
-          maxTokens: 1200
+        model: llama-3.1-8b-instant
+        temperature: 0.2
+        max-tokens: 1200
+  datasource:
+    url: jdbc:h2:mem:translator_db
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
