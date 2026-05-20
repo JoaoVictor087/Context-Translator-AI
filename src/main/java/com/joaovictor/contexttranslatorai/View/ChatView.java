@@ -1,7 +1,9 @@
 package com.joaovictor.contexttranslatorai.View;
 
+import com.joaovictor.contexttranslatorai.DTOs.TranslationResult;
 import com.joaovictor.contexttranslatorai.Service.ChatService;
 import com.joaovictor.contexttranslatorai.Service.FileExtractionService;
+import com.joaovictor.contexttranslatorai.Service.RAGService;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.messages.MessageInput;
 import com.vaadin.flow.component.messages.MessageList;
@@ -22,7 +24,7 @@ public class ChatView extends VerticalLayout {
 
     private final ChatService chatService;
     private final FileExtractionService fileExtractionService;
-
+    private final RAGService ragService;
     private String currentFileName;
     private String currentFileContent;
 
@@ -35,10 +37,11 @@ public class ChatView extends VerticalLayout {
 
     public ChatView(
             ChatService chatService,
-            FileExtractionService fileExtractionService
-    ) {
+            FileExtractionService fileExtractionService,
+            RAGService rAGService) {
         this.chatService = chatService;
         this.fileExtractionService = fileExtractionService;
+        this.ragService = rAGService;
 
         configureLayout();
 
@@ -112,9 +115,9 @@ public class ChatView extends VerticalLayout {
 
             String prompt = buildPrompt(userMessage);
 
-            String assistantResponse = chatService.chat(conversationId, prompt);
+            TranslationResult result = chatService.chat(conversationId, prompt);
 
-            addAssistantMessage(assistantResponse);
+            addAssistantMessage(formatTranslationResult(result));
         });
     }
 
@@ -149,6 +152,13 @@ public class ChatView extends VerticalLayout {
             return userMessage;
         }
 
+        List<String> relevantChunks = ragService.retrieveRelevantChunks(
+                currentFileContent,
+                userMessage
+        );
+
+        String context = String.join("\n\n---\n\n", relevantChunks);
+
         return """
             Pedido do usuário:
             %s
@@ -156,10 +166,31 @@ public class ChatView extends VerticalLayout {
             Arquivo atualmente carregado:
             Nome: %s
 
-            Conteúdo do arquivo:
+            Trechos relevantes recuperados do arquivo:
             %s
 
-            Responda ao pedido do usuário usando o conteúdo do arquivo acima.
-            """.formatted(userMessage, currentFileName, currentFileContent);
+            Responda ao pedido do usuário usando os trechos recuperados acima.
+            Se o usuário pedir para traduzir o arquivo inteiro e o conteúdo estiver disponível,
+            traduza o conteúdo do arquivo mantendo a estrutura original.
+            """.formatted(userMessage, currentFileName, context);
+    }
+    private String formatTranslationResult(TranslationResult result) {
+        return """
+            Idioma de origem: %s
+            Idioma alvo: %s
+            Tema: %s
+
+            Tradução:
+            %s
+
+            Resumo:
+            %s
+            """.formatted(
+                result.sourceLanguage(),
+                result.targetLanguage(),
+                result.topic(),
+                result.translatedText(),
+                result.summarizedText()
+        );
     }
 }
