@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 public class TranslationHistoryService {
     private TranslationHistoryRepository repository;
 
-    public TranslationHistory saveTranslation(String fileName,
+    public TranslationHistory saveTranslation(
                                               String sourceLanguage,
                                               String targetLanguage,
                                               String topic,
@@ -20,7 +20,6 @@ public class TranslationHistoryService {
                                               String summarizedText) {
 
         TranslationHistory history = TranslationHistory.builder()
-                .fileName(fileName)
                 .sourceLanguage(sourceLanguage)
                 .targetLanguage(targetLanguage)
                 .topic(topic)

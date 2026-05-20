@@ -17,12 +17,14 @@ public class TranslationHistory {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private String fileName;
     private String sourceLanguage;
     private String targetLanguage;
     private String topic;
+    @Column(columnDefinition = "TEXT")
     private String originalText;
+    @Column(columnDefinition = "TEXT")
     private String translatedText;
+    @Column(columnDefinition = "TEXT")
     private String summarizedText;
     @Enumerated(EnumType.STRING)
     private TranslationStatus status;

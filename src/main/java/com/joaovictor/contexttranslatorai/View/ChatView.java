@@ -1,11 +1,15 @@
 package com.joaovictor.contexttranslatorai.View;
 
-
 import com.joaovictor.contexttranslatorai.Service.ChatService;
+import com.joaovictor.contexttranslatorai.Service.FileExtractionService;
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.messages.MessageInput;
 import com.vaadin.flow.component.messages.MessageList;
 import com.vaadin.flow.component.messages.MessageListItem;
+import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.upload.Upload;
+import com.vaadin.flow.component.upload.receivers.MemoryBuffer;
 import com.vaadin.flow.router.Route;
 
 import java.time.Instant;
@@ -16,21 +20,34 @@ import java.util.UUID;
 @Route("")
 public class ChatView extends VerticalLayout {
 
-    private final ChatService translationService;
+    private final ChatService chatService;
+    private final FileExtractionService fileExtractionService;
+
+    private String currentFileName;
+    private String currentFileContent;
+
+    private final String conversationId = UUID.randomUUID().toString();
 
     private final MessageList messageList = new MessageList();
     private final MessageInput messageInput = new MessageInput();
-    private final String conversationId = UUID.randomUUID().toString();
+
     private final List<MessageListItem> messages = new ArrayList<>();
 
-    public ChatView(ChatService translationService) {
-        this.translationService = translationService;
+    public ChatView(
+            ChatService chatService,
+            FileExtractionService fileExtractionService
+    ) {
+        this.chatService = chatService;
+        this.fileExtractionService = fileExtractionService;
 
         configureLayout();
+
+        Upload upload = createUpload();
+
+        add(messageList, upload, messageInput);
+
         configureMessages();
         configureInput();
-
-        add(messageList, messageInput);
     }
 
     private void configureLayout() {
@@ -45,25 +62,57 @@ public class ChatView extends VerticalLayout {
     }
 
     private void configureMessages() {
-        MessageListItem welcomeMessage = new MessageListItem(
-                "Olá! Envie um texto e eu posso ajudar com tradução, resumo ou revisão.",
-                Instant.now(),
-                "Context Translator AI"
-        );
+        addAssistantMessage("Olá! Envie um texto ou arquivo e eu posso ajudar com tradução, resumo ou revisão.");
+    }
 
-        welcomeMessage.setUserColorIndex(2);
+    private Upload createUpload() {
+        MemoryBuffer buffer = new MemoryBuffer();
+        Upload upload = new Upload(buffer);
 
-        messages.add(welcomeMessage);
-        messageList.setItems(messages);
+        upload.setAcceptedFileTypes(".txt", ".md", ".pdf");
+        upload.setMaxFiles(1);
+        upload.setDropLabel(new Div("Arraste um arquivo .txt, .md ou .pdf aqui"));
+
+        upload.addSucceededListener(event -> {
+            try {
+                currentFileName = event.getFileName();
+
+                currentFileContent = fileExtractionService.extractText(
+                        currentFileName,
+                        buffer.getInputStream()
+                );
+
+                addUserMessage("Arquivo enviado: " + currentFileName);
+
+                addAssistantMessage("""
+                Arquivo carregado com sucesso.
+                Agora você pode pedir coisas como:
+                - traduza este arquivo
+                - resuma este arquivo
+                - revise este arquivo
+                """);
+
+            } catch (Exception exception) {
+                Notification.show("Erro ao processar arquivo: " + exception.getMessage());
+            }
+        });
+
+        return upload;
     }
 
     private void configureInput() {
         messageInput.addSubmitListener(event -> {
             String userMessage = event.getValue();
 
+            if (userMessage == null || userMessage.isBlank()) {
+                return;
+            }
+
             addUserMessage(userMessage);
 
-            String assistantResponse = translationService.chat(conversationId, userMessage);
+            String prompt = buildPrompt(userMessage);
+
+            String assistantResponse = chatService.chat(conversationId, prompt);
 
             addAssistantMessage(assistantResponse);
         });
@@ -93,5 +142,24 @@ public class ChatView extends VerticalLayout {
 
         messages.add(item);
         messageList.setItems(messages);
+    }
+
+    private String buildPrompt(String userMessage) {
+        if (currentFileContent == null || currentFileContent.isBlank()) {
+            return userMessage;
+        }
+
+        return """
+            Pedido do usuário:
+            %s
+
+            Arquivo atualmente carregado:
+            Nome: %s
+
+            Conteúdo do arquivo:
+            %s
+
+            Responda ao pedido do usuário usando o conteúdo do arquivo acima.
+            """.formatted(userMessage, currentFileName, currentFileContent);
     }
 }
